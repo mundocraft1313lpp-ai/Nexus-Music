@@ -19,7 +19,7 @@ final class Catalog {
     static HttpURLConnection connect(String url,boolean commons) throws Exception {
         for(int i=0;i<6;i++){
             if(!Policy.https(url) || (commons&&!Policy.commonsAudio(url)))throw new IOException("Endereço de download não autorizado");
-            HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","NexusMusic/1.0.1 (https://github.com/mundocraft1313lpp-ai/Nexus-Music)");
+            HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","NexusMusic/1.0.2 (https://github.com/mundocraft1313lpp-ai/Nexus-Music)");
             int status=c.getResponseCode();
             if(status>=300&&status<400){String loc=c.getHeaderField("Location");c.disconnect();if(loc==null)throw new IOException("Redirecionamento inválido");url=new URL(new URL(url),loc).toString();continue;}
             if(status!=200){c.disconnect();throw new IOException("Servidor HTTP "+status);}return c;
@@ -73,5 +73,35 @@ final class Catalog {
             if(!seen.add((title+"|"+name).toLowerCase(Locale.ROOT)))continue;
             out.add(new Track("mb-"+id,title,name,"","","Somente descoberta • metadados MusicBrainz","https://musicbrainz.org/recording/"+id,""));
         } return out;
+    }
+
+    private static final String AUDIUS="https://api.audius.co/v1";
+    private static boolean gated(JSONObject t,String field){Object v=t.opt(field);if(v==null||v==JSONObject.NULL)return false;if(v instanceof JSONObject)return ((JSONObject)v).length()!=0;return true;}
+    private static boolean audiusAllowed(JSONObject t){
+        return Policy.audiusDownload(t.optBoolean("is_downloadable",t.optBoolean("downloadable",false)),gated(t,"download_conditions"),t.optBoolean("is_download_gated",false),t.optBoolean("is_unlisted",false));
+    }
+    private static String audiusEndpoint(String id,String action){return AUDIUS+"/tracks/"+id+"/"+action+"?app_name=NexusMusic";}
+    static List<Track> audius(String query,boolean onlyDownloadable) throws Exception {
+        JSONObject response=json(AUDIUS+"/tracks/search?app_name=NexusMusic&limit=40&query="+enc(query)+(onlyDownloadable?"&only_downloadable=true":""));
+        JSONArray a=response.optJSONArray("data");if(a==null)throw new IOException("Resposta Audius inválida");
+        ArrayList<Track> out=new ArrayList<>();Set<String> seen=new HashSet<>();
+        for(int i=0;i<a.length();i++){
+            JSONObject t=a.optJSONObject(i);if(t==null)continue;
+            String id=t.optString("id"),title=t.optString("title");if(!Policy.audiusId(id)||title.isEmpty()||!seen.add(id)||t.optBoolean("is_unlisted",false))continue;
+            boolean dl=audiusAllowed(t);
+            boolean stream=t.optBoolean("is_streamable",true)&&!t.optBoolean("is_stream_gated",false)&&!gated(t,"stream_conditions");
+            if(onlyDownloadable&&!dl)continue;
+            if(!dl&&!stream)continue;
+            JSONObject u=t.optJSONObject("user");String artist=u==null?"Artista Audius":u.optString("name","Artista Audius");
+            String permalink=t.optString("permalink"),source=permalink.startsWith("/")&&!permalink.startsWith("//")?"https://audius.co"+permalink:"https://audius.co";
+            out.add(new Track("audius-"+id,title,artist,stream?audiusEndpoint(id,"stream"):"",dl?audiusEndpoint(id,"download"):"",dl?"Download liberado na API Audius; uso pessoal conforme direitos do artista":"Streaming Audius",source,""));
+        }
+        return out;
+    }
+    static String verifiedAudiusDownload(Track track) throws Exception {
+        String id=track.id.substring("audius-".length());if(!Policy.audiusId(id))throw new IOException("Faixa inválida");
+        JSONObject t=json(AUDIUS+"/tracks/"+id+"?app_name=NexusMusic").optJSONObject("data");
+        if(t==null||!id.equals(t.optString("id"))||!audiusAllowed(t))throw new IOException("O artista não disponibiliza mais download livre desta faixa.");
+        return audiusEndpoint(id,"download");
     }
 }

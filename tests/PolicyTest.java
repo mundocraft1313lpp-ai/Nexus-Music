@@ -14,6 +14,13 @@ public final class PolicyTest {
     check(Policy.jamendoDownload(true,"https://example.org/a.mp3","https://creativecommons.org/licenses/by/4.0/"));
     check(!Policy.jamendoDownload(false,"https://example.org/a.mp3","https://creativecommons.org/licenses/by/4.0/"));
     check(!Policy.jamendoDownload(true,"https://example.org/a.mp3",""));
+    check(Policy.audiusId("D7KyD"));
+    check(!Policy.audiusId("../download"));
+    check(Policy.audiusDownload(true,false,false,false));
+    check(!Policy.audiusDownload(false,false,false,false));
+    check(!Policy.audiusDownload(true,true,false,false));
+    check(!Policy.audiusDownload(true,false,true,false));
+    check(!Policy.audiusDownload(true,false,false,true));
     System.out.println(n+" testes aprovados");
   }
 }

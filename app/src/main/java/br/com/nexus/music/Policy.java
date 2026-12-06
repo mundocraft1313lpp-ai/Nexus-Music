@@ -16,4 +16,6 @@ final class Policy {
     static boolean jamendoDownload(boolean allowed, String url, String license) {
         return allowed && https(url) && license!=null && (license.startsWith("https://creativecommons.org/licenses/") || license.startsWith("http://creativecommons.org/licenses/"));
     }
+    static boolean audiusId(String value){return value!=null&&value.matches("[A-Za-z0-9]{3,64}");}
+    static boolean audiusDownload(boolean allowed,boolean conditions,boolean gated,boolean unlisted){return allowed&&!conditions&&!gated&&!unlisted;}
 }

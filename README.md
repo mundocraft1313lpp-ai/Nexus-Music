@@ -1,4 +1,4 @@
-# NEXUS Music 1.0.1
+# NEXUS Music 1.0.2
 
 Aplicativo Android independente, Java nativo + AndroidX Media3. Visual escuro e verde, busca por faixa/artista, player com controles na notificação, favoritos, downloads internos e reprodução offline. Sem root, Shizuku, publicidade própria ou backend próprio.
 
@@ -14,9 +14,12 @@ Aplicativo Android independente, Java nativo + AndroidX Media3. Visual escuro e 
 1. Crie um repositório separado (sugestão `Nexus-Music`).
 2. Envie os arquivos extraídos, inclusive `.github/workflows/build-apk.yml`.
 3. Actions → Build Nexus Music APK → Run workflow (também executa no push).
-4. Após sucesso, baixe `Nexus-Music-1.0.1` em Artifacts e extraia `app-debug.apk`.
+4. Após sucesso, baixe `Nexus-Music-1.0.2` em Artifacts e extraia `app-debug.apk`.
 
 Java 17, Gradle 8.7, AGP 8.5.2, SDK 34, minSdk 26, Media3 1.4.1. O workflow instala Gradle e SDK, roda os testes e compila com lint. APK de debug; assinaturas de runners diferentes podem exigir reinstalação. Não há APK pronto neste ZIP.
 
 ## Verificação
-`bash tests/run.sh` executa 12 testes de política de URLs e autorização. Testados localmente. Build Android completa e testes de busca ao vivo, download, reprodução e tela bloqueada ainda pendentes. Dependências de APIs externas, licenças e disponibilidade de rede podem afetar os resultados. Use arquivos e músicas para os quais você tem autorização. Referências: https://developer.jamendo.com/v3.0/tracks ; https://www.mediawiki.org/wiki/API:Imageinfo ; https://www.youtube.com/t/terms
+`bash tests/run.sh` executa 19 testes de política de URLs e autorização. Testados localmente. Build Android completa e testes de busca ao vivo, download, reprodução e tela bloqueada ainda pendentes. Dependências de APIs externas, licenças e disponibilidade de rede podem afetar os resultados. Use arquivos e músicas para os quais você tem autorização. Referências: https://developer.jamendo.com/v3.0/tracks ; https://www.mediawiki.org/wiki/API:Imageinfo ; https://www.youtube.com/t/terms
+
+## Audius (1.0.2)
+Busca principal usando API pública https://api.audius.co/v1, com app_name. Filtro de downloads ligado por padrão. Downloads pelo endpoint oficial /tracks/{id}/download somente quando autorizado e sem condições de acesso; autorização consultada novamente antes de baixar. Não converte streaming em downloads. Arquivos originais sem recodificação, limite 100 MiB. Sujeito à disponibilidade, limites da API e direitos dos artistas. Nenhum catálogo garante todos os artistas. A busca real, o download e a reprodução no aparelho ainda precisam ser validados. Caso a API exija chave, será necessário configurar uma chave própria em versão futura. Documentação: https://docs.audius.co/.
