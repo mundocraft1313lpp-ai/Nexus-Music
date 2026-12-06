@@ -19,7 +19,7 @@ final class Catalog {
     static HttpURLConnection connect(String url,boolean commons) throws Exception {
         for(int i=0;i<6;i++){
             if(!Policy.https(url) || (commons&&!Policy.commonsAudio(url)))throw new IOException("Endereço de download não autorizado");
-            HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","NexusMusic/1.0 (Android personal music player)");
+            HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(false);c.setRequestProperty("User-Agent","NexusMusic/1.0.1 (https://github.com/mundocraft1313lpp-ai/Nexus-Music)");
             int status=c.getResponseCode();
             if(status>=300&&status<400){String loc=c.getHeaderField("Location");c.disconnect();if(loc==null)throw new IOException("Redirecionamento inválido");url=new URL(new URL(url),loc).toString();continue;}
             if(status!=200){c.disconnect();throw new IOException("Servidor HTTP "+status);}return c;
@@ -40,5 +40,38 @@ final class Catalog {
     static List<Track> jamendo(String query,String client) throws Exception {
         JSONObject j=json("https://api.jamendo.com/v3.0/tracks/?format=json&limit=30&audioformat=mp32&audiodlformat=mp32&client_id="+enc(client)+"&search="+enc(query));JSONObject header=j.optJSONObject("headers");if(header==null||!"success".equals(header.optString("status")))throw new IOException("Jamendo recusou a busca. Confira o Client ID.");ArrayList<Track> out=new ArrayList<>();JSONArray tracks=j.optJSONArray("results");if(tracks==null)return out;
         for(int i=0;i<tracks.length();i++){JSONObject t=tracks.getJSONObject(i);String url=t.optString("audio"),dl=t.optString("audiodownload"),lic=t.optString("license_ccurl"),source=t.optString("shareurl");if(!Policy.https(url)||!Policy.https(source))continue;boolean allowed=Policy.jamendoDownload(t.optBoolean("audiodownload_allowed",false),dl,lic);out.add(new Track("jamendo-"+t.optString("id"),t.optString("name"),t.optString("artist_name"),url,allowed?dl:"",lic,source,"audio/mpeg"));}return out;
+    }
+
+    // Metadata discovery only: no preview/audio URL is collected from either provider.
+    static List<Track> itunes(String query) throws Exception {
+        JSONObject j=json("https://itunes.apple.com/search?country=BR&media=music&entity=song&limit=40&term="+enc(query));
+        JSONArray a=j.optJSONArray("results"); ArrayList<Track> out=new ArrayList<>();
+        if(a==null)throw new IOException("Resposta iTunes inválida");
+        for(int i=0;i<a.length();i++){
+            JSONObject t=a.optJSONObject(i); if(t==null)continue;
+            String id=t.optString("trackId"), title=t.optString("trackName"),artist=t.optString("artistName"),source=t.optString("trackViewUrl");
+            if(id.isEmpty()||title.isEmpty()||artist.isEmpty()||!Policy.https(source))continue;
+            out.add(new Track("itunes-"+id,title,artist,"","","Somente descoberta • consulte a fonte oficial",source,""));
+        } return out;
+    }
+    private static long lastMb=0;
+    static synchronized List<Track> musicbrainz(String query) throws Exception {
+        long wait=1100-(android.os.SystemClock.elapsedRealtime()-lastMb);
+        if(lastMb!=0&&wait>0)Thread.sleep(wait);
+        lastMb=android.os.SystemClock.elapsedRealtime();
+        JSONObject j=json("https://musicbrainz.org/ws/2/recording/?fmt=json&limit=30&query="+enc(query));
+        JSONArray a=j.optJSONArray("recordings"); ArrayList<Track> out=new ArrayList<>();
+        if(a==null)throw new IOException("Resposta MusicBrainz inválida");
+        Set<String> seen=new HashSet<>();
+        for(int i=0;i<a.length();i++){
+            JSONObject t=a.optJSONObject(i); if(t==null)continue;
+            String id=t.optString("id"), title=t.optString("title");
+            if(!id.matches("[a-fA-F0-9-]{36}")||title.isEmpty())continue;
+            JSONArray ac=t.optJSONArray("artist-credit"); StringBuilder artist=new StringBuilder();
+            if(ac!=null)for(int k=0;k<ac.length();k++){JSONObject c=ac.optJSONObject(k);if(c!=null){JSONObject ar=c.optJSONObject("artist");artist.append(c.optString("name",ar==null?"":ar.optString("name"))).append(c.optString("joinphrase"));}}
+            String name=artist.toString().trim(); if(name.isEmpty())name="Artista não informado";
+            if(!seen.add((title+"|"+name).toLowerCase(Locale.ROOT)))continue;
+            out.add(new Track("mb-"+id,title,name,"","","Somente descoberta • metadados MusicBrainz","https://musicbrainz.org/recording/"+id,""));
+        } return out;
     }
 }
